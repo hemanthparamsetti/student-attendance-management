@@ -1,0 +1,22 @@
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Note: attendance.db contains sample demo data for this project.
+# If you later store real student records in a public repo, uncomment below:
+# attendance.db
+# *.db-journal
+# *.db-wal
+# *.db-shm
