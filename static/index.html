@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Attendance Management System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">SA</div>
+        <div>
+          <h1>AttendTrack</h1>
+          <p>College Attendance</p>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Main navigation">
+        <button class="nav-item active" data-tab="overview">
+          <span class="nav-icon" aria-hidden="true">📊</span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="attendance">
+          <span class="nav-icon" aria-hidden="true">✓</span>
+          <span>Mark Attendance</span>
+        </button>
+        <button class="nav-item" data-tab="students">
+          <span class="nav-icon" aria-hidden="true">🎓</span>
+          <span>Students</span>
+        </button>
+        <button class="nav-item" data-tab="shortage">
+          <span class="nav-icon" aria-hidden="true">⚠</span>
+          <span>Below 75%</span>
+          <span class="badge-count" id="nav-below-count">0</span>
+        </button>
+        <div class="nav-divider"></div>
+        <button class="nav-item" data-tab="portal">
+          <span class="nav-icon" aria-hidden="true">🔎</span>
+          <span>Student Portal</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-pill">
+          <span class="dot"></span>
+          <span>SQLite Connected</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Overview</h2>
+          <p class="subtitle" id="page-subtitle">Daily attendance summary and shortage alerts</p>
+        </div>
+        <div class="topbar-actions">
+          <a class="btn btn-secondary" href="/api/reports/export.csv" download>Export CSV</a>
+          <button class="btn btn-primary" id="btn-quick-add">+ Add Student</button>
+        </div>
+      </header>
+
+      <!-- Overview Tab -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Total Students</span>
+            <strong class="kpi-value" id="kpi-total">0</strong>
+            <span class="kpi-meta" id="kpi-days">0 days recorded</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Average Attendance</span>
+            <strong class="kpi-value" id="kpi-avg">—</strong>
+            <span class="kpi-meta">Across tracked students</span>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-label">Present Today</span>
+            <strong class="kpi-value" id="kpi-present-today">0</strong>
+            <span class="kpi-meta" id="kpi-today-meta">Not marked yet</span>
+          </div>
+          <div class="kpi-card kpi-danger">
+            <span class="kpi-label">Below 75%</span>
+            <strong class="kpi-value" id="kpi-below">0</strong>
+            <span class="kpi-meta">Need attention</span>
+          </div>
+        </div>
+
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Shortage Alert (&lt; 75%)</h3>
+                <p class="card-sub">Students currently below the required 75% attendance</p>
+              </div>
+              <button class="btn btn-ghost" data-goto="shortage">View All →</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Roll No</th>
+                    <th>Student</th>
+                    <th>Attended</th>
+                    <th>%</th>
+                    <th>Need</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-shortage-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Quick Actions</h3>
+                <p class="card-sub">Common faculty &amp; student workflows</p>
+              </div>
+            </div>
+            <div class="quick-actions">
+              <button class="action-tile" data-goto="attendance">
+                <strong>Mark Today's Attendance</strong>
+                <span>Fast Present / Absent toggles with auto-save</span>
+              </button>
+              <button class="action-tile" data-goto="students">
+                <strong>Manage Students</strong>
+                <span>Add, edit, search, or remove student records</span>
+              </button>
+              <button class="action-tile" data-goto="portal">
+                <strong>Student Self-Check Portal</strong>
+                <span>Look up any roll number for full history</span>
+              </button>
+              <a class="action-tile" href="/api/reports/export.csv?below75=1" download>
+                <strong>Download Defaulter CSV</strong>
+                <span>Export students below 75% for notices</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mark Attendance Tab -->
+      <section class="tab-panel" id="tab-attendance">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <label class="field-inline">
+                <span>Date</span>
+                <input type="date" id="att-date" />
+              </label>
+              <select id="att-dept-filter" aria-label="Filter by department">
+                <option value="">All Departments</option>
+              </select>
+              <input type="search" id="att-search" placeholder="Filter name or roll no..." />
+            </div>
+            <div class="toolbar-group">
+              <button class="btn btn-secondary btn-sm" id="btn-mark-all-present">All Present</button>
+              <button class="btn btn-secondary btn-sm" id="btn-mark-all-absent">All Absent</button>
+            </div>
+          </div>
+
+          <div class="status-banner" id="att-status-banner">
+            <span id="att-date-state">Loading attendance...</span>
+            <span id="att-live-counts">Present: 0 · Absent: 0</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Name</th>
+                  <th>Dept / Year</th>
+                  <th class="text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-body"></tbody>
+            </table>
+          </div>
+
+          <div class="save-bar">
+            <span class="muted" id="att-save-hint">Changes are saved per date; re-saving updates that day cleanly.</span>
+            <button class="btn btn-primary" id="btn-save-attendance">Save Attendance</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Students Tab -->
+      <section class="tab-panel" id="tab-students">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <input type="search" id="stu-search" placeholder="Search roll no or name..." />
+              <select id="stu-dept-filter" aria-label="Filter by department">
+                <option value="">All Departments</option>
+              </select>
+              <select id="stu-year-filter" aria-label="Filter by year">
+                <option value="">All Years</option>
+                <option value="1">Year 1</option>
+                <option value="2">Year 2</option>
+                <option value="3">Year 3</option>
+                <option value="4">Year 4</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" id="btn-add-student">+ Add Student</button>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Name</th>
+                  <th>Dept</th>
+                  <th>Year</th>
+                  <th>Attended / Total</th>
+                  <th>Attendance</th>
+                  <th class="text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="students-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Below 75% Tab -->
+      <section class="tab-panel" id="tab-shortage">
+        <div class="card">
+          <div class="toolbar">
+            <div class="toolbar-group">
+              <h3 class="inline-title">Students Below Threshold</h3>
+              <label class="field-inline">
+                <span>Threshold</span>
+                <select id="threshold-select">
+                  <option value="75" selected>75% (Standard)</option>
+                  <option value="80">80%</option>
+                  <option value="65">65%</option>
+                </select>
+              </label>
+            </div>
+            <a class="btn btn-secondary" href="/api/reports/export.csv?below75=1" download>Export &lt;75% CSV</a>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Roll No</th>
+                  <th>Name</th>
+                  <th>Dept / Year</th>
+                  <th>Present / Total</th>
+                  <th>Attendance %</th>
+                  <th>Classes Needed for 75%</th>
+                  <th class="text-right">History</th>
+                </tr>
+              </thead>
+              <tbody id="shortage-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Student Portal Tab -->
+      <section class="tab-panel" id="tab-portal">
+        <div class="card portal-search-card">
+          <h3>Check Your Attendance</h3>
+          <p class="card-sub">Enter your Roll Number to view your current percentage, shortage warning, and daily log.</p>
+          <form id="portal-form" class="portal-form">
+            <input type="text" id="portal-roll-input" list="roll-datalist" placeholder="e.g. 22CSE002" required />
+            <datalist id="roll-datalist"></datalist>
+            <button type="submit" class="btn btn-primary">Check Attendance</button>
+          </form>
+        </div>
+
+        <div id="portal-result" class="hidden"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add / Edit Student Modal -->
+  <div class="modal-backdrop hidden" id="student-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modal-title">Add Student</h3>
+        <button class="icon-btn" id="btn-close-modal" aria-label="Close">×</button>
+      </div>
+      <form id="student-form">
+        <input type="hidden" id="stu-id" />
+        <div class="form-grid">
+          <label class="form-field">
+            <span>Roll Number *</span>
+            <input type="text" id="stu-roll" required maxlength="30" placeholder="e.g. 22CSE010" />
+          </label>
+          <label class="form-field">
+            <span>Full Name *</span>
+            <input type="text" id="stu-name" required maxlength="100" placeholder="e.g. Ravi Kumar" />
+          </label>
+          <label class="form-field">
+            <span>Department *</span>
+            <input type="text" id="stu-dept" required list="dept-datalist" placeholder="e.g. CSE" />
+            <datalist id="dept-datalist">
+              <option value="CSE"></option>
+              <option value="ECE"></option>
+              <option value="EEE"></option>
+              <option value="MECH"></option>
+              <option value="CIVIL"></option>
+              <option value="IT"></option>
+            </datalist>
+          </label>
+          <label class="form-field">
+            <span>Year *</span>
+            <select id="stu-year" required>
+              <option value="1">Year 1</option>
+              <option value="2">Year 2</option>
+              <option value="3">Year 3</option>
+              <option value="4">Year 4</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-error hidden" id="stu-form-error"></div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-student">Save Student</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop hidden" id="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="delete-title">Delete Student?</h3>
+        <button class="icon-btn" id="btn-close-delete" aria-label="Close">×</button>
+      </div>
+      <p class="delete-copy" id="delete-copy">
+        This will permanently remove the student and all of their attendance records.
+      </p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-cancel-delete">Cancel</button>
+        <button type="button" class="btn btn-danger" id="btn-confirm-delete">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
